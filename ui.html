@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    :root { --black: #000000; --bg: #ffffff; --border: #e6e6e6; --text: #333; --gray: #8c8c8c; }
+    
+    /* Hide all scrollbars globally */
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; box-sizing: border-box; }
+
+    body { 
+      font-family: "Inter", sans-serif; padding: 16px; margin: 0; 
+      background: var(--bg); color: var(--text); font-size: 12px;
+      overflow-x: hidden;
+    }
+
+    .setup-box { background: #f5f5f5; padding: 16px; border-radius: 8px; margin-bottom: 16px; }
+    
+    input[type="text"] { 
+      width: 100%; padding: 10px; border: 1px solid var(--border); 
+      border-radius: 6px; margin-top: 8px; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--black); }
+
+    .btn-primary { 
+      background: var(--black); color: white; border: none; 
+      padding: 10px; border-radius: 6px; cursor: pointer; 
+      font-weight: 600; width: 100%; margin-top: 10px;
+    }
+
+    /* ── Section label ── */
+    .section-label {
+      font-weight: 700; font-size: 10px; color: var(--gray);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin: 0 0 8px 0;
+    }
+
+    /* ── Page name row ── */
+    .page-name { font-weight: 700; font-size: 10px; color: var(--gray); text-transform: uppercase; margin-bottom: 14px; }
+
+    /* ── Quick Prototype card ── */
+    .quick-card {
+      border: 1.5px dashed var(--border); border-radius: 8px; padding: 12px;
+      margin-bottom: 16px; background: #fafafa;
+      transition: border-color 0.2s;
+    }
+    .quick-card.has-frame { border-style: solid; border-color: var(--black); background: #fff; }
+
+    .quick-card-header { display: flex; justify-content: space-between; align-items: center; }
+    .quick-frame-name { font-weight: 600; font-size: 13px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .quick-empty { font-size: 11px; color: var(--gray); }
+    .quick-badge {
+      font-size: 9px; font-weight: 700; background: #f0f0f0; color: var(--gray);
+      padding: 2px 6px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    .quick-badge.active { background: #000; color: #fff; }
+
+    /* ── Shared card buttons ── */
+    .btn-row { display: flex; gap: 6px; margin-top: 10px; }
+
+    .view-btn { 
+      background: var(--black); color: white; border: none; padding: 6px 14px; 
+      border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; flex: 1;
+    }
+    .view-btn:hover { background: #222; }
+    .view-btn.secondary { background: #f0f0f0; color: var(--text); }
+    .view-btn.secondary:hover { background: #e5e5e5; }
+
+    .prototype-icon-btn {
+      background: var(--bg); border: 1px solid var(--border); color: var(--black);
+      padding: 6px 8px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; text-decoration: none; transition: background 0.2s, border-color 0.2s;
+    }
+    .prototype-icon-btn:hover { background: #f5f5f5; border-color: var(--black); }
+
+    /* ── QR area ── */
+    .qr-area { 
+      display: none; flex-direction: column; align-items: center; 
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+      overflow: hidden;
+    }
+    canvas { width: 180px !important; height: 180px !important; margin-bottom: 0; }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 6px 0 14px 0; }
+
+    /* ── Flow cards ── */
+    .flow-card { 
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px; 
+      margin-bottom: 10px; cursor: pointer; transition: border-color 0.2s;
+    }
+    .flow-card:hover { border-color: var(--black); }
+
+    .flow-info { display: flex; justify-content: space-between; align-items: center; }
+    .flow-name { font-weight: 600; font-size: 13px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .empty-state { text-align: center; color: var(--gray); font-size: 11px; padding: 20px 0; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- Setup screen -->
+  <div id="setup-ui" style="display: none;">
+    <div class="setup-box">
+      <strong>Connect File</strong>
+      <input type="text" id="base-link-input" placeholder="Paste Design Link here...">
+      <button class="btn-primary" onclick="saveLink()">Start Generating</button>
+    </div>
+  </div>
+
+  <!-- Main screen -->
+  <div id="main-ui" style="display: none;">
+
+    <div id="page-name" class="page-name">Current Page</div>
+
+    <!-- Quick Prototype Card -->
+    <p class="section-label">Quick Prototype</p>
+    <div class="quick-card" id="quick-card">
+      <div class="quick-card-header">
+        <span class="quick-empty" id="quick-empty-msg">Select a frame to generate QR</span>
+        <span class="quick-frame-name" id="quick-frame-name" style="display:none;"></span>
+        <span class="quick-badge" id="quick-badge">No Selection</span>
+      </div>
+      <div id="quick-btn-row" class="btn-row" style="display:none;">
+        <a id="quick-link-btn" href="#" target="_blank" class="prototype-icon-btn" title="Open Prototype" onclick="event.stopPropagation()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+        <button class="view-btn" onclick="toggleQuickQR()">View QR</button>
+      </div>
+      <div id="quick-qr-area" class="qr-area">
+        <canvas id="quick-canvas"></canvas>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Flow Cards -->
+    <p class="section-label">Prototype Flows</p>
+    <div id="flow-container"></div>
+
+  </div>
+
+  <script>
+    let savedLink = "";
+    let currentQuickUrl = "";
+    let quickQRGenerated = false;
+
+    window.onmessage = (event) => {
+      const { flows, savedBaseLink, pageName, selectedFrame } = event.data.pluginMessage;
+      
+      if (!savedBaseLink) {
+        document.getElementById('setup-ui').style.display = 'block';
+        document.getElementById('main-ui').style.display = 'none';
+      } else {
+        savedLink = savedBaseLink;
+        document.getElementById('page-name').innerText = pageName;
+        document.getElementById('setup-ui').style.display = 'none';
+        document.getElementById('main-ui').style.display = 'block';
+        updateQuickCard(selectedFrame);
+        renderFlows(flows);
+      }
+    };
+
+    function updateQuickCard(selectedFrame) {
+      const card = document.getElementById('quick-card');
+      const emptyMsg = document.getElementById('quick-empty-msg');
+      const frameName = document.getElementById('quick-frame-name');
+      const badge = document.getElementById('quick-badge');
+      const btnRow = document.getElementById('quick-btn-row');
+      const linkBtn = document.getElementById('quick-link-btn');
+      const qrArea = document.getElementById('quick-qr-area');
+
+      // Reset QR when selection changes
+      qrArea.style.display = 'none';
+      quickQRGenerated = false;
+
+      if (selectedFrame) {
+        const cleanNodeId = selectedFrame.id.replace(/:/g, '-');
+        let protoUrl = savedLink.replace('/design/', '/proto/').replace(/node-id=[^&]+/, `node-id=${cleanNodeId}`);
+        if (!protoUrl.includes('scaling=')) protoUrl += "&scaling=scale-down-width&content-scaling=fixed";
+        currentQuickUrl = protoUrl;
+
+        card.classList.add('has-frame');
+        emptyMsg.style.display = 'none';
+        frameName.style.display = 'block';
+        frameName.textContent = selectedFrame.name;
+        badge.textContent = 'Selected';
+        badge.classList.add('active');
+        linkBtn.href = protoUrl;
+        btnRow.style.display = 'flex';
+      } else {
+        currentQuickUrl = "";
+        card.classList.remove('has-frame');
+        emptyMsg.style.display = 'block';
+        frameName.style.display = 'none';
+        badge.textContent = 'No Selection';
+        badge.classList.remove('active');
+        btnRow.style.display = 'none';
+      }
+    }
+
+    function toggleQuickQR() {
+      if (!currentQuickUrl) return;
+      const qrArea = document.getElementById('quick-qr-area');
+      const canvas = document.getElementById('quick-canvas');
+
+      if (qrArea.style.display === 'flex') {
+        qrArea.style.display = 'none';
+      } else {
+        qrArea.style.display = 'flex';
+        if (!quickQRGenerated) {
+          QRCode.toCanvas(canvas, currentQuickUrl, { width: 180, margin: 0 });
+          quickQRGenerated = true;
+        }
+      }
+    }
+
+    function saveLink() {
+      const url = document.getElementById('base-link-input').value;
+      if (url.includes('figma.com/design/')) {
+        parent.postMessage({ pluginMessage: { type: 'save-base-link', url: url } }, '*');
+      } else {
+        alert("Please paste a valid Design link.");
+      }
+    }
+
+    function renderFlows(flows) {
+      const container = document.getElementById('flow-container');
+      container.innerHTML = '';
+
+      if (!flows || flows.length === 0) {
+        container.innerHTML = '<div class="empty-state">No prototype flows on this page.</div>';
+        return;
+      }
+
+      flows.forEach(flow => {
+        const cleanNodeId = flow.id.replace(/:/g, '-');
+        let protoUrl = savedLink.replace('/design/', '/proto/').replace(/node-id=[^&]+/, `node-id=${cleanNodeId}`);
+        if (!protoUrl.includes('scaling=')) protoUrl += "&scaling=scale-down-width&content-scaling=fixed";
+
+        const card = document.createElement('div');
+        card.className = 'flow-card';
+        card.onclick = (e) => {
+          if (e.target.tagName !== 'BUTTON' && !e.target.closest('a')) {
+            parent.postMessage({ pluginMessage: { type: 'focus-frame', id: flow.id } }, '*');
+          }
+        };
+
+        card.innerHTML = `
+          <div class="flow-info">
+            <span class="flow-name">${flow.name}</span>
+            <div style="display: flex; gap: 6px;">
+              <a href="${protoUrl}" target="_blank" class="prototype-icon-btn" title="Open Prototype" onclick="event.stopPropagation()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              </a>
+              <button class="view-btn secondary" onclick="toggleFlowQR(event, '${flow.id}', '${protoUrl}')">View QR</button>
+            </div>
+          </div>
+          <div id="area-${flow.id}" class="qr-area">
+            <canvas id="canvas-${flow.id}"></canvas>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function toggleFlowQR(event, id, url) {
+      event.stopPropagation();
+      const area = document.getElementById(`area-${id}`);
+      const canvas = document.getElementById(`canvas-${id}`);
+      
+      if (area.style.display === 'flex') {
+        area.style.display = 'none';
+      } else {
+        area.style.display = 'flex';
+        if (!canvas.dataset.generated) {
+          QRCode.toCanvas(canvas, url, { width: 180, margin: 0 });
+          canvas.dataset.generated = "1";
+        }
+      }
+    }
+  </script>
+</body>
+</html>
